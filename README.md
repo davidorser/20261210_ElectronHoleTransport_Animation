@@ -74,6 +74,25 @@ Everything lives in one `<script>` block in `si-electron-hole-transport.html`:
 
 The model is a teaching visualization, not a quantitative device simulation. Rates and speeds are chosen so the behaviour is easy to see.
 
+## License & attribution
+
+© 2026 David Orser. This work is licensed under the **[Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/)**. The full text is in [LICENSE](LICENSE).
+
+You are free to **share** (copy and redistribute) and **adapt** (remix, change and build on) this work for any purpose, including commercially, as long as you:
+
+- **Give credit:** name the author, link the license, link the source, and say whether you made changes.
+- **ShareAlike:** if you change the work, release your version under CC BY-SA 4.0 (or a compatible license).
+
+This license is compatible with Wikipedia and Wikimedia Commons.
+
+### How to credit this work
+
+Please use this wording (adjust the form to suit your medium):
+
+> "Electron–hole transport in a silicon lattice" by David Orser, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Source: <https://github.com/davidorser/20261210_ElectronHoleTransport_Animation>
+
+If you modified it, add for example "Modified from the original by …" and briefly describe your changes.
+
 ## Files
 
 | File | Purpose |
@@ -81,3 +100,4 @@ The model is a teaching visualization, not a quantitative device simulation. Rat
 | `si-electron-hole-transport.html` | The animation (self-contained) |
 | `README.md` | This document |
 | `RELEASE_NOTES.md` | Version history |
+| `LICENSE` | CC BY-SA 4.0 license text |

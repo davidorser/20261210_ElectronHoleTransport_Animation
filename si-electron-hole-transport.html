@@ -1,7 +1,17 @@
 <!DOCTYPE html>
+<!--
+  Electron–hole transport in a silicon lattice
+  Copyright (c) 2026 David Orser
+  SPDX-License-Identifier: CC-BY-SA-4.0
+  Licensed under the Creative Commons Attribution-ShareAlike 4.0 International License.
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://github.com/davidorser/20261210_ElectronHoleTransport_Animation
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="author" content="David Orser">
+<link rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electron–hole transport in a silicon lattice</title>
 <style>
@@ -25,6 +35,9 @@
   #legend #stats{display:block;font-variant-numeric:tabular-nums;color:#b8c6dc;border-top:1px solid #243450;margin-top:6px;padding-top:6px}
   #stats b{color:#fff;font-weight:600}
   #panel{right:14px;bottom:14px;width:230px}
+  #credit{position:fixed;left:50%;transform:translateX(-50%);bottom:6px;font-size:11px;color:#6f84a5;white-space:nowrap}
+  #credit a{color:#8fa6c8}
+  @media (max-width:900px){#credit{display:none}}
   #panel summary{cursor:pointer;font-weight:600;color:#cfdcf0;list-style:none}
   #panel summary::before{content:"\25B8  "}#panel[open] summary::before{content:"\25BE  "}
   #panel[open] summary{margin-bottom:4px}
@@ -87,6 +100,10 @@
   </div>
   <div class="hint">Drag to rotate · double-click to return to isometric</div>
 </details>
+
+<footer id="credit">© 2026 David Orser ·
+  <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="license noopener">CC BY-SA 4.0</a> ·
+  <a href="https://github.com/davidorser/20261210_ElectronHoleTransport_Animation" target="_blank" rel="noopener">source</a></footer>
 
 <script>
 "use strict";
