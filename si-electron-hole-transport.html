@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Electron–hole transport in a silicon lattice</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1626;color:#dfe8f5;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  #c.drag{cursor:grabbing}
+  header{position:fixed;top:12px;left:0;right:0;text-align:center;pointer-events:none}
+  h1{margin:0;font-size:22px;font-weight:650;letter-spacing:.2px}
+  .sub{font-size:12.5px;color:#8fa2bf;margin-top:3px}
+  #event{margin:8px auto 0;max-width:760px;min-height:20px;font-size:14px;color:#e8eefa;
+    padding:5px 14px;border-radius:8px;transition:background .4s,color .4s;display:inline-block}
+  #event.gen{background:rgba(255,205,90,.14);color:#ffe2a0}
+  #event.rec{background:rgba(190,150,255,.16);color:#e2d4ff}
+  #event.exit{background:rgba(120,170,255,.12);color:#cfe0ff}
+  .box{position:fixed;background:rgba(14,24,41,.86);border:1px solid #243450;border-radius:10px;
+    padding:10px 12px;font-size:12.5px;line-height:1.45}
+  #legend{left:14px;bottom:14px;max-width:290px}
+  #legend div{display:flex;align-items:center;gap:8px;margin:3px 0}
+  #legend svg{flex:none}
+  #legend #stats{display:block;font-variant-numeric:tabular-nums;color:#b8c6dc;border-top:1px solid #243450;margin-top:6px;padding-top:6px}
+  #stats b{color:#fff;font-weight:600}
+  #panel{right:14px;bottom:14px;width:230px}
+  #panel summary{cursor:pointer;font-weight:600;color:#cfdcf0;list-style:none}
+  #panel summary::before{content:"\25B8  "}#panel[open] summary::before{content:"\25BE  "}
+  #panel[open] summary{margin-bottom:4px}
+  @media (max-width:900px){#legend{font-size:11.5px;max-width:240px;padding:7px 9px}#panel{width:205px}h1{font-size:18px}.sub{display:none}#event{font-size:12.5px}}
+  #panel label{display:flex;justify-content:space-between;align-items:center;margin:5px 0 1px}
+  #panel input[type=range]{width:100%;accent-color:#ffd36e}
+  #panel .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  button{background:#1d2d4a;color:#e2ebf8;border:1px solid #33496f;border-radius:6px;
+    padding:5px 9px;font-size:12px;cursor:pointer}
+  button:hover{background:#27406a}
+  .chk{display:flex;gap:6px;align-items:center;margin-top:6px}
+  .hint{color:#7f93b2;font-size:11.5px;margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<header>
+  <h1>Electron–hole transport in a silicon lattice</h1>
+  <div class="sub">9 Si atoms · covalent bonds drawn as electron-pair lobes · constant field <b style="color:#ffd36e">E</b> · thermal generation &amp; recombination</div>
+  <div id="event"></div>
+</header>
+
+
+<div id="legend" class="box">
+  <div><svg width="34" height="22" viewBox="0 0 34 22"><defs>
+      <radialGradient id="gl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e6f0ff"/><stop offset=".45" stop-color="#82b4ff"/><stop offset="1" stop-color="#2c4f86"/></radialGradient>
+      <radialGradient id="ge" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#d9ecff"/><stop offset=".45" stop-color="#3d8cff"/><stop offset="1" stop-color="#123c80"/></radialGradient>
+      <radialGradient id="ga" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f2f6fc"/><stop offset=".5" stop-color="#a5b4cb"/><stop offset="1" stop-color="#46546b"/></radialGradient></defs>
+      <ellipse cx="17" cy="7" rx="13" ry="3.6" fill="url(#gl)"/><ellipse cx="17" cy="15" rx="13" ry="3.6" fill="url(#gl)"/></svg>
+    Covalent bond = 2 shared electrons (lobes)</div>
+  <div><svg width="34" height="22" viewBox="0 0 34 22"><ellipse cx="17" cy="7" rx="13" ry="3.6" fill="url(#gl)"/>
+      <ellipse cx="17" cy="15" rx="13" ry="3.6" fill="rgba(255,90,90,.12)" stroke="#ff5a5a" stroke-width="1.4" stroke-dasharray="2.5 2.5"/></svg>
+    Hole h⁺ = missing lobe (drifts along E)</div>
+  <div><svg width="34" height="22" viewBox="0 0 34 22"><circle cx="17" cy="11" r="9" fill="rgba(60,140,255,.25)"/><circle cx="17" cy="11" r="6.5" fill="url(#ge)"/></svg>
+    Free electron e⁻ (drifts against E)</div>
+  <div><svg width="34" height="22" viewBox="0 0 34 22"><circle cx="17" cy="11" r="9.5" fill="url(#ga)"/></svg>
+    Si atom (4 valence electrons)</div>
+  <div id="stats"></div>
+</div>
+
+<details id="panel" class="box" open>
+  <summary>Controls</summary>
+  <label>Field strength E <span id="vE">1.6</span></label>
+  <input id="sE" type="range" min="0" max="2.5" step="0.1" value="1.6">
+  <label>Temperature (thermal motion) <span id="vT">1.0</span></label>
+  <input id="sT" type="range" min="0.3" max="2" step="0.1" value="1">
+  <label>Recombination chance per encounter <span id="vR">44%</span></label>
+  <input id="sR" type="range" min="0" max="1" step="0.01" value="0.44">
+  <label>Injection from contacts <span id="vI">2.0</span></label>
+  <input id="sI" type="range" min="0" max="3" step="0.1" value="2">
+  <label>Playback speed <span id="vS">1.0×</span></label>
+  <input id="sS" type="range" min="0.2" max="2" step="0.1" value="1">
+  <div class="chk"><input id="cL" type="checkbox"><label for="cL" style="margin:0">Show pair partners</label></div>
+  <div class="row">
+    <button id="bP">Pause</button>
+    <button id="bG">Generate pair</button>
+    <button id="bR">Recombine next</button>
+    <button id="bV">Reset view</button>
+  </div>
+  <div class="hint">Drag to rotate · double-click to return to isometric</div>
+</details>
+
+<script>
+"use strict";
+/* ---------- small vector helpers ---------- */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const lerp=(a,b,t)=>a+(b-a)*t;
+const lerp3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2]);return l<1e-9?a:mul(a,1/l)};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const smooth=(a,b,t)=>{t=clamp((t-a)/(b-a),0,1);return t*t*(3-2*t)};
+const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const expRand=m=>-Math.log(1-Math.random())*m;
+const remove=(arr,x)=>{const i=arr.indexOf(x);if(i>=0)arr.splice(i,1)};
+
+/* ---------- canvas & isometric camera ---------- */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,S,CX,CY;
+function resize(){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  S=Math.min(W/12.5,H/9.2);CX=W/2;CY=H/2+H*0.04;
+}
+addEventListener('resize',resize);resize();
+
+const ISO_EL=Math.asin(Math.tan(Math.PI/6));            // 35.264° = true isometric
+const view={az:Math.PI/4,el:ISO_EL};
+let U,Dn,V;                                             // screen-right, screen-down, toward-viewer
+function updView(){
+  const ca=Math.cos(view.az),sa=Math.sin(view.az),ce=Math.cos(view.el),se=Math.sin(view.el);
+  U=[ca,-sa,0];Dn=[sa*se,ca*se,-ce];V=[sa*ce,ca*ce,se];
+}
+updView();
+const proj=p=>[CX+S*dot(p,U),CY+S*dot(p,Dn)];
+const depth=p=>dot(p,V);
+
+/* ---------- lattice geometry (world units) ---------- */
+const D=2, ATOM_R=0.42, LOBE_A=0.40, LOBE_B=0.095, LOBE_OFF=0.125, ER=0.155, EZ=0.6, FLOOR_Z=-0.75;
+const XMAX=3.95, YMAX=3.6;
+const LOBE_C=[128,178,255], E_C=[55,135,255], ATOM_C=[165,180,205];
+
+const atoms=[];
+for(let j=0;j<3;j++)for(let i=0;i<3;i++)atoms.push({i,j,p:[(i-1)*D,(j-1)*D,0]});
+const atomAt=(i,j)=>(i<0||j<0||i>2||j>2)?-1:j*3+i;
+const bonds=[],slots=[];
+function addBond(a,di,dj){
+  const A=atoms[a],i2=A.i+di,j2=A.j+dj,b=atomAt(i2,j2);
+  const pb=[(i2-1)*D,(j2-1)*D,0],dir=norm(sub(pb,A.p));
+  const bond={atoms:[a,b],dir,perp:[-dir[1],dir[0],0],mid:lerp3(A.p,pb,.5),stub:b<0};
+  bonds.push(bond);
+  for(const k of [-1,1])slots.push({bond,c:add(bond.mid,mul(bond.perp,k*LOBE_OFF)),u:dir,
+    stub:bond.stub,fade:bond.stub?0.42:1,filled:true,lobeVis:1,holeVis:0,holeTarget:0,busy:false,hole:null});
+}
+atoms.forEach((A,a)=>{
+  if(atomAt(A.i+1,A.j)>=0)addBond(a,1,0);
+  if(atomAt(A.i,A.j+1)>=0)addBond(a,0,1);
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]])if(atomAt(A.i+di,A.j+dj)<0)addBond(a,di,dj); // bonds to the rest of the crystal
+});
+for(const s of slots)s.nb=slots.filter(o=>o.bond!==s.bond&&o.bond.atoms.some(x=>x>=0&&s.bond.atoms.includes(x)));
+
+/* ---------- simulation state ---------- */
+const P={E:1.6,T:1,R:0.44,I:2,speed:1,links:false,paused:false};
+let electrons=[],holes=[],flights=[],flashes=[];
+let pairId=0,simT=0,lastGen=-10,forceNext=false;
+// shared temperature model for both carriers:
+//  mobility falls as the lattice gets hotter (phonon scattering) -> drift ∝ E·mob(T)
+//  thermal (random) motion grows with T
+const mob=()=>1/clamp(P.T,.6,2);
+const UP_MAX=0.5;   // with a field on, a carrier never drifts more than this far back upstream of its furthest point
+const CAP_R=1.0;    // "close proximity": electron within half a lattice spacing (in-plane) of a hole
+// Default per-encounter chance 0.44 was tuned by simulation to give ~1 recombination per 4 generated pairs
+// (about 0.58 close encounters occur per generated pair at E=1.6, T=1, injection 2).
+const stats={gen:0,rec:0,eOut:0,hOut:0,eIn:0,hIn:0,enc:0};
+
+const evEl=document.getElementById('event');
+function setEvent(msg,cls){evEl.textContent=msg;evEl.className=cls||''}
+
+function mkElectron(p,id){return{near:new Set(),xMin:p[0],p:[...p],vt:[0,0],next:0,pair:id,age:0,alpha:1,mode:'free',ph:Math.random()*6.3}}
+
+function generate(){
+  const holeSlots=holes.map(h=>h.slot);
+  let c=slots.filter(s=>!s.stub&&s.filled&&!s.busy&&!s.hole&&s.lobeVis>.95&&s.c[0]>-1.2&&s.c[0]<1.6);
+  c=c.filter(s=>holeSlots.every(h=>Math.hypot(h.c[0]-s.c[0],h.c[1]-s.c[1])>1.5));
+  if(!c.length)return false;
+  const s=c[Math.floor(Math.random()*c.length)],id=++pairId;
+  s.filled=false;s.lobeVis=0;s.holeTarget=1;s.busy=true;
+  const h={slot:s,pair:id,age:0,next:0,locked:true,moving:false,xMax:s.c[0]};
+  s.hole=h;holes.push(h);
+  const side=Math.random()<.5?-1:1,endP=add(s.c,[s.bond.perp[0]*.25*side,s.bond.perp[1]*.25*side,EZ]);
+  flights.push({kind:'gen',t:0,dur:0.9,p0:s.c,p1:endP,u0:s.u,u1:s.u,a0:LOBE_A,b0:LOBE_B,a1:ER,b1:ER,c0:LOBE_C,c1:E_C,
+    done(){s.busy=false;h.locked=false;h.next=simT+rnd(.4,.9);electrons.push(mkElectron(endP,id));}});
+  flashes.push({p:s.c,t:0,dur:.9,col:[255,210,100],r:1.0});
+  setEvent(`Thermal generation: a lattice vibration breaks a bond — electron e⁻${id} is freed, leaving hole h⁺${id}`,'gen');
+  lastGen=simT;stats.gen++;
+  return true;
+}
+
+// carriers injected by the external circuit: electrons enter at the (−) contact, holes at the (+) contact
+function injectElectron(){
+  for(let tries=0;tries<12;tries++){
+    const y=rnd(-3,3);if(atoms.some(a=>Math.abs(a.p[1]-y)<.65&&a.p[0]>1.5))continue;
+    const id=++pairId,e=mkElectron([3.4,y,EZ],id);e.alpha=0;e.inj=true;e.age=0;electrons.push(e);
+    flashes.push({p:[3.6,y,EZ],t:0,dur:.7,col:[90,150,255],r:.7});
+    setEvent(`Electron e⁻${id} enters from the (−) contact and drifts against E`,'exit');stats.eIn++;
+    return true;
+  }
+  return false;
+}
+function injectHole(){
+  const c=slots.filter(s=>s.stub&&s.bond.dir[0]<-.5&&s.filled&&!s.busy&&!s.hole&&s.lobeVis>.95);
+  if(!c.length)return false;
+  const s=c[Math.floor(Math.random()*c.length)],id=++pairId;
+  s.filled=false;s.holeTarget=1;     // the bond electron leaves into the (+) contact; its lobe fades away
+  const h={slot:s,pair:id,age:0,next:simT+rnd(.8,1.2),locked:false,moving:false,inj:true,xMax:s.c[0]};
+  s.hole=h;holes.push(h);
+  flashes.push({p:s.c,t:0,dur:.7,col:[255,110,110],r:.7});
+  setEvent(`Hole h⁺${id} enters from the (+) contact (a bond electron is pulled out into the contact)`,'exit');stats.hIn++;
+  return true;
+}
+
+function hop(h){
+  // Boltzmann-like hop weights: the field favours +x; any sideways (y) displacement costs
+  // "thermal energy", so lateral hops are rare when cold and more common when hot.
+  const s=h.slot,beta=1.6*P.E*mob(),gamma=1.5/clamp(P.T,.3,2),opts=[];
+  for(const n of s.nb){
+    if(!n.filled||n.busy||n.hole||n.lobeVis<.9)continue;
+    if(P.E>.2&&n.c[0]<h.xMax-UP_MAX)continue;          // no significant upstream travel
+    const dx=n.c[0]-s.c[0],dy=Math.abs(n.bond.mid[1]-s.bond.mid[1]);
+    opts.push({n,w:Math.exp(beta*dx/2-gamma*dy)});
+  }
+  if(s.stub&&(s.bond.dir[0]>.5||(P.E<=.2&&s.bond.dir[0]<-.5)))opts.push({exit:true,w:(s.bond.dir[0]>0?2:.5)*Math.exp(beta*s.bond.dir[0])});
+  if(!opts.length){h.next=simT+.3;return}
+  let r=Math.random()*opts.reduce((a,o)=>a+o.w,0),o=opts[0];
+  for(const x of opts){r-=x.w;if(r<=0){o=x;break}}
+  h.next=simT+.55+expRand(1.3/Math.sqrt(P.T));
+  if(o.exit){                       // hole leaves into the contact: an electron from outside refills the bond
+    s.filled=true;s.lobeVis=0;s.holeTarget=0;s.hole=null;remove(holes,h);stats.hOut++;
+    flashes.push({p:s.c,t:0,dur:.6,col:[255,110,110],r:.6});
+    setEvent(`Hole h⁺${h.pair} drifts out of the crystal into the (−) contact`,'exit');
+    return;
+  }
+  const n=o.n;                      // a bonding electron next door shifts over to fill the hole
+  n.filled=false;n.lobeVis=0;n.busy=true;n.holeTarget=1;s.busy=true;h.moving=true;
+  const u1=dot(n.u,s.u)<0?mul(s.u,-1):s.u,col=Math.abs(dot(n.u,s.u))>.9;
+  flights.push({kind:'hop',t:0,dur:.55,p0:n.c,p1:s.c,u0:n.u,u1,a0:LOBE_A,b0:LOBE_B,a1:LOBE_A,b1:LOBE_B,
+    c0:LOBE_C,c1:LOBE_C,arc:col?.55:.28,f0:n.fade,f1:s.fade,
+    done(){s.filled=true;s.lobeVis=1;s.holeTarget=0;s.busy=false;s.hole=null;n.busy=false;n.hole=h;h.slot=n;h.moving=false;h.xMax=Math.max(h.xMax,n.c[0]);}});
+}
+
+function startCapture(e,h){
+  const s=h.slot;remove(electrons,e);h.locked=true;h.capturing=true;
+  setEvent(`Electron e⁻${e.pair} passes right next to hole h⁺${h.pair} and is captured…`,'rec');
+  flights.push({kind:'cap',t:0,dur:1.0,p0:[...e.p],p1:s.c,u0:s.u,u1:s.u,a0:ER,b0:ER,a1:LOBE_A,b1:LOBE_B,c0:E_C,c1:LOBE_C,
+    spin:Math.random()*6.3,
+    done(){s.filled=true;s.lobeVis=1;s.holeTarget=0;s.hole=null;remove(holes,h);stats.rec++;
+      flashes.push({p:s.c,t:0,dur:1.1,col:[200,160,255],r:1.3});
+      setEvent(`Recombination: e⁻${e.pair} drops into the empty bond and h⁺${h.pair} vanishes — energy is released as heat / light`,'rec');}});
+}
+
+function step(dt){
+  simT+=dt;
+  const kH=Math.min(1,dt*10),kL=Math.min(1,dt*3);
+  for(const s of slots){s.holeVis+=(s.holeTarget-s.holeVis)*kH;s.lobeVis+=((s.filled?1:0)-s.lobeVis)*kL}
+
+  // thermal generation keeps about two electron–hole pairs in play
+  const nE=electrons.filter(e=>!e.inj).length+flights.filter(f=>f.kind==='gen').length;
+  if(nE<2&&holes.filter(h=>!h.inj).length<2&&simT-lastGen>1.3&&Math.random()<dt*.9*P.T)generate();
+
+  // occasional injection from the contacts (needs a field to drive current)
+  const inj=.09*P.I*Math.min(1.5,P.E);
+  if(electrons.filter(e=>e.inj).length<2&&Math.random()<dt*inj)injectElectron();
+  if(holes.filter(h=>h.inj).length<2&&Math.random()<dt*inj)injectHole();
+
+  for(const h of holes){h.age+=dt;if(!h.locked&&!h.moving&&simT>=h.next)hop(h)}
+
+  for(const e of [...electrons]){
+    e.age+=dt;let vx,vy;
+    // Recombination is decided by chance once per encounter: the moment an electron and a hole
+    // come within CAP_R of each other, one roll with probability P.R. Leaving range and coming
+    // back later is a new encounter. A freshly generated pair is already separating, so contacts
+    // during the electron's first 0.8 s are not counted.
+    if(e.mode==='free'){
+      let captured=false;
+      for(const h of holes){
+        const inRange=!h.locked&&!h.moving&&Math.hypot(e.p[0]-h.slot.c[0],e.p[1]-h.slot.c[1])<CAP_R;
+        if(!inRange){if(!h.moving)e.near.delete(h);continue}
+        if(e.near.has(h))continue;
+        e.near.add(h);
+        if(e.age<.8)continue;
+        stats.enc++;
+        if(forceNext||Math.random()<P.R){forceNext=false;startCapture(e,h);captured=true;break}
+      }
+      if(captured)continue;
+    }
+    if(simT>e.next){const a=rnd(0,6.283),m=.95*Math.sqrt(P.T)*rnd(.4,1.25);e.vt=[m*Math.cos(a),m*Math.sin(a)];e.next=simT+expRand(.45)}
+    vx=e.vt[0]-.95*P.E*mob();vy=e.vt[1];
+    e.p[0]+=vx*dt;e.p[1]+=vy*dt;
+    e.xMin=Math.min(e.xMin,e.p[0]);
+    if(P.E>.2&&e.p[0]>e.xMin+UP_MAX){e.p[0]=e.xMin+UP_MAX;e.vt[0]=-Math.abs(e.vt[0])}   // no significant upstream travel
+    for(const a of atoms){const dx=e.p[0]-a.p[0],dy=e.p[1]-a.p[1],d=Math.hypot(dx,dy);
+      if(d<.62&&d>1e-5){e.p[0]=a.p[0]+dx/d*.62;e.p[1]=a.p[1]+dy/d*.62}}
+    if(Math.abs(e.p[1])>3.2){e.p[1]=Math.sign(e.p[1])*3.2;e.vt[1]=-Math.abs(e.vt[1])*Math.sign(e.p[1])}
+    if(e.p[0]>3.4){e.p[0]=3.4;e.vt[0]=-Math.abs(e.vt[0])}
+    e.p[2]=EZ+.05*Math.sin(simT*3+e.ph);
+    if(e.mode!=='exit'&&e.alpha<1)e.alpha=Math.min(1,e.alpha+dt*2);
+    if(e.mode==='free'&&e.p[0]<-3.35){e.mode='exit';stats.eOut++;
+      setEvent(`Electron e⁻${e.pair} drifts out of the crystal into the (+) contact`,'exit')}
+    if(e.mode==='exit'){e.alpha-=dt*1.6;if(e.alpha<=0)remove(electrons,e)}
+  }
+
+  for(const f of [...flights]){f.t+=dt;if(f.t>=f.dur){remove(flights,f);f.done()}}
+  for(const f of [...flashes]){f.t+=dt;if(f.t>=f.dur)remove(flashes,f)}
+}
+
+/* ---------- drawing ---------- */
+const rgb=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const mix=(c,d,t)=>[lerp(c[0],d[0],t),lerp(c[1],d[1],t),lerp(c[2],d[2],t)];
+
+// screen-space ellipse of an orthographically projected prolate spheroid (semi-axis a along u, b across)
+function ellipseOf(u,a,b){
+  const ux=dot(u,U),uy=dot(u,Dn),l2=Math.min(1,ux*ux+uy*uy);
+  return [Math.sqrt(a*a*l2+b*b*(1-l2))*S,b*S,l2>1e-6?Math.atan2(uy,ux):0];
+}
+
+// shaded 3-D looking blob, lit from the upper left of the screen
+function blob(x,y,rx,ry,rot,c,alpha){
+  if(alpha<=0.003)return;
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(rot);ctx.scale(rx,ry);
+  const cr=Math.cos(-rot),sr=Math.sin(-rot),ox=-.38,oy=-.48;
+  const g=ctx.createRadialGradient(ox*cr-oy*sr,ox*sr+oy*cr,0,0,0,1.05);
+  g.addColorStop(0,rgb(mix(c,[255,255,255],.78),1));
+  g.addColorStop(.42,rgb(c,1));
+  g.addColorStop(1,rgb(mix(c,[0,8,25],.62),1));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,6.2832);ctx.fill();
+  ctx.restore();
+}
+function glow(x,y,r,c,a){
+  if(a<=0.003)return;
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,rgb(c,.55*a));g.addColorStop(1,rgb(c,0));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill();
+}
+function shadow(p,r,a){
+  const [x,y]=proj([p[0],p[1],FLOOR_Z]),rx=r*S*1.1,ry=rx*Math.sin(view.el);
+  ctx.save();ctx.translate(x,y);ctx.scale(1,Math.max(.05,ry/rx));
+  const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,`rgba(0,0,0,${.45*a})`);g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,6.2832);ctx.fill();ctx.restore();
+}
+function quad(pts,fill,stroke){
+  ctx.beginPath();pts.map(proj).forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}
+}
+function arrow3(p0,p1,col,w,head){
+  const a=proj(p0),b=proj(p1),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0]-Math.cos(ang)*head*.6,b[1]-Math.sin(ang)*head*.6);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(b[0],b[1]);
+  ctx.lineTo(b[0]-Math.cos(ang-.42)*head,b[1]-Math.sin(ang-.42)*head);
+  ctx.lineTo(b[0]-Math.cos(ang+.42)*head,b[1]-Math.sin(ang+.42)*head);ctx.closePath();ctx.fill();
+}
+
+function flightState(f){
+  const t=clamp(f.t/f.dur,0,1);let k,p,m;
+  if(f.kind==='hop'){k=easeIO(t);p=lerp3(f.p0,f.p1,k);p[2]+=Math.sin(Math.PI*k)*f.arc;m=k}
+  else if(f.kind==='gen'){k=1-Math.pow(1-t,3);p=lerp3(f.p0,f.p1,k);m=smooth(0,.55,t)}
+  else{ // capture: accelerating spiral down into the empty lobe position
+    k=t*t*(1.6-.6*t);p=lerp3(f.p0,f.p1,k);const sp=(1-k)*.32,th=f.spin+t*13;
+    p=add(p,[Math.cos(th)*sp,Math.sin(th)*sp,0]);m=smooth(.5,1,t)}
+  let u=norm(lerp3(f.u0,f.u1,m));
+  return {p,u,a:lerp(f.a0,f.a1,m),b:lerp(f.b0,f.b1,m),c:mix(f.c0,f.c1,m),
+    alpha:lerp(f.f0??1,f.f1??1,k),electronness:f.kind==='hop'?0:f.kind==='gen'?m:1-m,t};
+}
+
+function drawElectron(p,a,r=ER){
+  const [x,y]=proj(p);glow(x,y,r*S*2.6,E_C,a);
+  blob(x,y,r*S,r*S,0,E_C,a);
+  ctx.globalAlpha=a*.9;ctx.strokeStyle='#eaf3ff';ctx.lineWidth=Math.max(1.2,S*.022);
+  ctx.beginPath();ctx.moveTo(x-r*S*.42,y+r*S*.08);ctx.lineTo(x+r*S*.42,y+r*S*.08);ctx.stroke();ctx.globalAlpha=1;
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createRadialGradient(CX,CY,0,CX,CY,Math.max(W,H)*.7);
+  bg.addColorStop(0,'#14213a');bg.addColorStop(1,'#0a111e');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+  // floor slab with grid
+  const fz=FLOOR_Z;
+  quad([[-XMAX,-YMAX,fz],[XMAX,-YMAX,fz],[XMAX,YMAX,fz],[-XMAX,YMAX,fz]],'rgba(40,62,100,.28)','rgba(110,140,190,.25)');
+  ctx.lineWidth=1;ctx.strokeStyle='rgba(140,170,220,.07)';ctx.beginPath();
+  for(let x=-3.5;x<=3.51;x+=.5){const a=proj([x,-YMAX,fz]),b=proj([x,YMAX,fz]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}
+  for(let y=-3.5;y<=3.51;y+=.5){const a=proj([-XMAX,y,fz]),b=proj([XMAX,y,fz]);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}
+  ctx.stroke();
+
+  // field lines on the floor
+  if(P.E>0){
+    ctx.save();ctx.setLineDash([S*.18,S*.14]);ctx.lineDashOffset=-simT*S*.9*P.E;
+    for(const y of [-3,-1,1,3])arrow3([-3.6,y,fz],[3.7,y,fz],`rgba(255,211,110,${.12+.1*P.E})`,1.4,S*.17);
+    ctx.restore();
+    ctx.save();arrow3([-2.6,-YMAX-.55,fz],[2.8,-YMAX-.55,fz],'#ffd36e',3,S*.3);
+    const lp=proj([3.15,-YMAX-.55,fz]);ctx.fillStyle='#ffd36e';ctx.font=`italic 700 ${Math.round(S*.34)}px Georgia,serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('E',lp[0]+S*.1,lp[1]-S*.08);ctx.restore();
+  }
+
+  // contacts at both ends (drawn back-to-front around the scene)
+  const plates=[{x:-XMAX-.1,sign:'+',col:[255,140,120]},{x:XMAX+.1,sign:'−',col:[120,170,255]}]
+    .map(o=>({...o,d:depth([o.x,0,0])})).sort((a,b)=>a.d-b.d);
+  const drawPlate=o=>{
+    quad([[o.x,-YMAX,fz],[o.x,YMAX,fz],[o.x,YMAX,.95],[o.x,-YMAX,.95]],rgb(o.col,.07),rgb(o.col,.35));
+    const q=proj([o.x,0,1.3]);ctx.fillStyle=rgb(o.col,.9);ctx.font=`700 ${Math.round(S*.4)}px system-ui,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.sign,q[0],q[1]);
+    const q2=proj([o.x,0,.95]);ctx.font=`${Math.round(S*.16)}px system-ui,sans-serif`;ctx.fillStyle=rgb(o.col,.7);
+    ctx.fillText(o.sign==='+'?'contact: e⁻ out · h⁺ in':'contact: h⁺ out · e⁻ in',q2[0],q2[1]+S*.18);
+  };
+  drawPlate(plates[0]);
+
+  // shadows
+  for(const a of atoms)shadow(a.p,ATOM_R,1);
+  for(const e of electrons)shadow(e.p,ER,.6*e.alpha);
+  const fs=flights.map(f=>({f,st:flightState(f)}));
+  for(const {st} of fs)shadow(st.p,Math.max(st.b,.1),.4*st.alpha);
+
+  // depth-sorted 3-D items
+  const items=[];
+  for(const a of atoms)items.push({d:depth(a.p),f:()=>{
+    const [x,y]=proj(a.p);blob(x,y,ATOM_R*S,ATOM_R*S,0,ATOM_C,1);
+    ctx.fillStyle='#16223a';ctx.font=`700 ${Math.round(S*.27)}px system-ui,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Si',x,y+1);
+  }});
+  for(const s of slots){
+    if(s.lobeVis>.01)items.push({d:depth(s.c),f:()=>{
+      const [x,y]=proj(s.c),[rx,ry,rot]=ellipseOf(s.u,LOBE_A,LOBE_B);
+      blob(x,y,rx,ry,rot,LOBE_C,.93*s.lobeVis*s.fade);
+    }});
+    if(s.holeVis>.01)items.push({d:depth(s.c)+.002,f:()=>{
+      const [x,y]=proj(s.c),[rx,ry,rot]=ellipseOf(s.u,LOBE_A,LOBE_B);
+      const pulse=s.hole&&s.hole.capturing?.5+.5*Math.sin(simT*14):0;
+      const a=s.holeVis*(s.stub?.75:1);
+      ctx.save();ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot,0,6.2832);
+      ctx.fillStyle=`rgba(255,80,80,${(.12+.2*pulse)*a})`;ctx.fill();
+      ctx.setLineDash([Math.max(2,S*.05),Math.max(2,S*.05)]);ctx.lineWidth=Math.max(1.6,S*.03);
+      ctx.strokeStyle=`rgba(255,${90+100*pulse},${90+60*pulse},${a})`;ctx.stroke();ctx.restore();
+    }});
+  }
+  for(const e of electrons)items.push({d:depth(e.p),f:()=>drawElectron(e.p,e.alpha)});
+  for(const {f,st} of fs)items.push({d:depth(st.p),f:()=>{
+    const [x,y]=proj(st.p),[rx,ry,rot]=ellipseOf(st.u,st.a,st.b);
+    if(st.electronness>0)glow(x,y,Math.max(rx,ry)*2.6,E_C,st.electronness*st.alpha);
+    blob(x,y,rx,ry,rot,st.c,.95*st.alpha);
+  }});
+  items.sort((a,b)=>a.d-b.d).forEach(i=>i.f());
+
+  // pair partner links
+  if(P.links){
+    ctx.save();ctx.setLineDash([4,5]);ctx.lineWidth=1.3;ctx.strokeStyle='rgba(205,180,255,.5)';
+    ctx.fillStyle='rgba(225,210,255,.85)';ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';
+    for(const e of electrons){const h=holes.find(h=>h.pair===e.pair);const a=proj(e.p);
+      ctx.fillText(`e⁻${e.pair}`,a[0],a[1]-ER*S-8);
+      if(h){const b=proj(h.slot.c);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}}
+    for(const h of holes){const b=proj(h.slot.c);ctx.fillText(`h⁺${h.pair}`,b[0],b[1]+S*.28)}
+    ctx.restore();
+  }
+
+  // energy flashes (absorbed on generation, released on recombination)
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(const f of flashes){
+    const t=f.t/f.dur,[x,y]=proj(f.p),R=f.r*S*(.25+.75*(1-Math.pow(1-t,2))),a=1-t;
+    glow(x,y,R*.9,f.col,a*.9);
+    ctx.save();ctx.translate(x,y);ctx.scale(1,Math.sin(view.el));ctx.beginPath();ctx.arc(0,0,R,0,6.2832);
+    ctx.lineWidth=2.2;ctx.strokeStyle=rgb(f.col,a*.8);ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+
+  drawPlate(plates[1]);
+}
+
+/* ---------- UI ---------- */
+const statsEl=document.getElementById('stats');
+if(innerWidth<900)document.getElementById('panel').open=false;
+function updStats(){
+  statsEl.innerHTML=`Free e⁻ <b>${electrons.filter(e=>e.mode!=='exit').length}</b> · Holes <b>${holes.length}</b><br>`+
+    `Pairs generated <b>${stats.gen}</b> · recombined <b>${stats.rec}</b><br>`+
+    `Injected: e⁻ at (−) <b>${stats.eIn}</b> · h⁺ at (+) <b>${stats.hIn}</b><br>`+
+    `Collected: e⁻ at (+) <b>${stats.eOut}</b> · h⁺ at (−) <b>${stats.hOut}</b>`;
+}
+const bind=(id,key,lab,fmt)=>{const el=document.getElementById(id),v=document.getElementById(lab);
+  el.addEventListener('input',()=>{P[key]=+el.value;v.textContent=fmt(P[key])})};
+bind('sE','E','vE',v=>v.toFixed(1));bind('sT','T','vT',v=>v.toFixed(1));
+bind('sR','R','vR',v=>Math.round(v*100)+'%');bind('sI','I','vI',v=>v.toFixed(1));bind('sS','speed','vS',v=>v.toFixed(1)+'×');
+document.getElementById('cL').addEventListener('change',e=>P.links=e.target.checked);
+const bP=document.getElementById('bP');
+bP.onclick=()=>{P.paused=!P.paused;bP.textContent=P.paused?'Play':'Pause'};
+document.getElementById('bG').onclick=()=>{if(!generate())setEvent('No free bond available right now — try again in a moment')};
+document.getElementById('bR').onclick=()=>{forceNext=true;setEvent('The next close electron–hole encounter is guaranteed to recombine','rec')};
+const resetView=()=>{view.az=Math.PI/4;view.el=ISO_EL;updView()};
+document.getElementById('bV').onclick=resetView;
+
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,az:view.az,el:view.el};cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{if(!drag)return;
+  view.az=drag.az-(e.clientX-drag.x)*.007;view.el=clamp(drag.el+(e.clientY-drag.y)*.005,.12,1.45);updView()});
+const endDrag=()=>{drag=null;cv.classList.remove('drag')};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('dblclick',resetView);
+
+/* ---------- main loop ---------- */
+let last=performance.now();
+setEvent('Silicon lattice at equilibrium: every Si shares one electron pair (two lobes) with each neighbour');
+setTimeout(()=>{generate()},900);
+function frame(now){
+  let dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!P.paused)step(dt*P.speed);
+  render();updStats();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
