@@ -4,7 +4,7 @@
 
 ### Licensing
 - The project is now licensed under **CC BY-SA 4.0** (Creative Commons Attribution-ShareAlike 4.0 International). It can be reused anywhere, including on Wikipedia and Wikimedia Commons, as long as you credit the author and share changed versions under the same license.
-- Added a `LICENSE` file with the full legal code.
+- Added a `LICENSE` file with the unmodified CC BY-SA 4.0 legal code, so GitHub detects the license. The copyright notice is in the README and the HTML header.
 - Added an SPDX license header, author metadata and a license link to the HTML file.
 - Added a small credit footer to the page (© author · license · source link), so attribution travels with the file. It's hidden on narrow windows.
 - Added a "License & attribution" section to the README with the preferred credit wording.

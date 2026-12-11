@@ -76,7 +76,7 @@ The model is a teaching visualization, not a quantitative device simulation. Rat
 
 ## License & attribution
 
-© 2026 David Orser. This work is licensed under the **[Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/)**. The full text is in [LICENSE](LICENSE).
+© 2026 David Orser. This work is licensed under the **[Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/)**. The full license text is in [LICENSE](LICENSE); the copyright notice is above and in the HTML file header.
 
 You are free to **share** (copy and redistribute) and **adapt** (remix, change and build on) this work for any purpose, including commercially, as long as you:
 
